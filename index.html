@@ -5489,18 +5489,50 @@ p, .ob-delivery > div { text-align: justify; text-justify: inter-word; -webkit-h
     const f = document.getElementById('enq-form'), t = document.getElementById('enq-thanks');
     if (f) { f.reset(); f.hidden = false; } if (t) t.hidden = true;
   }
-  function submitEnquiry(e) {
-    e.preventDefault();
-    document.getElementById('enq-form').hidden = true;
-    document.getElementById('enq-thanks-title').textContent = 'Thank you. Your ' + ROUTES[currentRoute].title.toLowerCase() + ' has been received.';
-    document.getElementById('enq-thanks-text').textContent = ROUTES[currentRoute].thanks;
-    document.getElementById('enq-thanks').hidden = false;
+async function sendEnquiryPayload(payload, btn) {
+  const originalText = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+  try {
+    const res = await fetch('/api/enquiry', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error('Failed to send');
+    return true;
+  } catch (err) {
+    alert('Sorry, there was a problem sending your enquiry. Please email info@bexmontglobal.com directly.');
+    return false;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = originalText; }
   }
-  function submitProductForm(e, pid) {
-    e.preventDefault();
-    document.getElementById('pf-' + pid).hidden = true;
-    document.getElementById('pf-' + pid + '-thanks').hidden = false;
-  }
+}
+
+async function submitEnquiry(e) {
+  e.preventDefault();
+  const form = document.getElementById('enq-form');
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.subject = 'New ' + ROUTES[currentRoute].title + ' – Bexmont Global';
+  const ok = await sendEnquiryPayload(data, form.querySelector('button[type="submit"]'));
+  if (!ok) return;
+  form.hidden = true;
+  document.getElementById('enq-thanks-title').textContent = 'Thank you. Your ' + ROUTES[currentRoute].title.toLowerCase() + ' has been received.';
+  document.getElementById('enq-thanks-text').textContent = ROUTES[currentRoute].thanks;
+  document.getElementById('enq-thanks').hidden = false;
+}
+
+async function submitProductForm(e, pid) {
+  e.preventDefault();
+  const form = document.getElementById('pf-' + pid);
+  const data = Object.fromEntries(new FormData(form).entries());
+  const product = form.getAttribute('data-product') || pid;
+  data.product = product;
+  data.subject = 'New Product Enquiry: ' + product;
+  const ok = await sendEnquiryPayload(data, form.querySelector('button[type="submit"]'));
+  if (!ok) return;
+  form.hidden = true;
+  document.getElementById('pf-' + pid + '-thanks').hidden = false;
+}
   function resetProductForm(pid) {
     const f = document.getElementById('pf-' + pid); f.reset(); f.hidden = false;
     document.getElementById('pf-' + pid + '-thanks').hidden = true;
